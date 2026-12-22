@@ -1,13 +1,15 @@
+
 name: Build Android APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -24,7 +26,7 @@ jobs:
           java-version: 17
           cache: gradle
 
-      - name: Configure Google Maven Central mirror (prevents 429 rate limits)
+      - name: Configure Google Maven Central mirror
         run: |
           mkdir -p ~/.gradle
           cat <<'EOF' > ~/.gradle/init.gradle
@@ -33,13 +35,16 @@ jobs:
               all { ArtifactRepository repo ->
                 if (repo instanceof MavenArtifactRepository) {
                   def url = repo.url.toString()
-                  if (url.startsWith('https://repo.maven.apache.org/maven2') || url.startsWith('https://repo1.maven.org/maven2')) {
+                  if (url.startsWith('https://repo.maven.apache.org/maven2') ||
+                      url.startsWith('https://repo1.maven.org/maven2')) {
                     remove repo
                   }
                 }
               }
               google()
-              maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+              maven {
+                url 'https://maven-central.storage-download.googleapis.com/maven2/'
+              }
               mavenCentral()
             }
           }
@@ -70,13 +75,15 @@ jobs:
 
       - name: Apply Tasks icons, native notifications & signing config
         env:
-          VERSION_CODE: ${{ add(100, github.run_number) }}
-          VERSION_NAME: 2.5.${{ github.run_number }}
+          RUN_NUMBER: ${{ github.run_number }}
           ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.keystore_path }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: node scripts/patch-android.js
+        run: |
+          export VERSION_CODE=$((100 + RUN_NUMBER))
+          export VERSION_NAME="2.5.${RUN_NUMBER}"
+          node scripts/patch-android.js
 
       - name: Build Signed Release APK
         if: steps.keystore.outputs.has_keystore == 'true'
