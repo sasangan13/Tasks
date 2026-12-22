@@ -19,12 +19,11 @@ jobs:
         with:
           node-version: 20
 
-      - name: Setup Java 17 (with Gradle cache)
+      - name: Setup Java 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
 
       - name: Configure Google Maven Central mirror
         run: |
