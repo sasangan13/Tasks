@@ -1,4 +1,4 @@
-# Tasks (v2.3.0) — Android APK Project
+# Tasks (v1.0.0) — Android APK Project
 
 This package wraps your **Tasks** AMOLED dark app (`www/index.html`) in **Capacitor** with a ready-to-run **GitHub Actions** workflow that builds your `.apk` automatically in the cloud.
 
