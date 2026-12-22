@@ -1,0 +1,1907 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tasks</title>
+  <meta name="theme-color" content="#000000" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Google Sans"', '"Product Sans"', 'Roboto', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            amoled: {
+              bg: '#000000',
+              surface: '#0e0e11',
+              elevated: '#16161b',
+              border: '#23232a',
+              hover: '#1c1c22',
+            },
+            gblue: {
+              DEFAULT: '#8ab4f8',
+              solid: '#1a73e8',
+              soft: 'rgba(138, 180, 248, 0.14)',
+              border: 'rgba(138, 180, 248, 0.28)',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #000000;
+      color: #e8eaed;
+      font-family: "Google Sans", "Product Sans", Roboto, system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .task-row {
+      background-color: #0e0e11;
+      border: 1px solid #1e1e24;
+      transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.18s ease;
+    }
+    .task-row:hover {
+      background-color: #131318;
+      border-color: #2b2b34;
+    }
+    .check-circle {
+      transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+    }
+    .check-circle:active { transform: scale(0.9); }
+    .modal-backdrop {
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+    }
+    .heatmap-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 4px;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeUp 0.18s ease-out; }
+
+    /* Subtle nav indicator pill (no jumping) */
+    .nav-icon-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      height: 28px;
+      border-radius: 999px;
+      transition: background-color 0.2s ease;
+    }
+    .nav-item.active .nav-icon-wrap {
+      background-color: rgba(138, 180, 248, 0.14);
+    }
+
+    /* Home: realistic hinged door opening */
+    .home-door-leaf {
+      transform-origin: 9.5px 17px;
+      transform: scaleX(1) skewY(0deg);
+    }
+    .home-door-light {
+      opacity: 0;
+    }
+    .anim-home .home-door-leaf {
+      animation: doorSwingOpen 0.56s cubic-bezier(0.25, 0.8, 0.3, 1);
+    }
+    .anim-home .home-door-light {
+      animation: doorwayGlow 0.56s ease;
+    }
+    @keyframes doorSwingOpen {
+      0% { transform: scaleX(1) skewY(0deg); }
+      38% { transform: scaleX(0.32) skewY(-12deg); }
+      72% { transform: scaleX(0.38) skewY(-10deg); }
+      100% { transform: scaleX(1) skewY(0deg); }
+    }
+    @keyframes doorwayGlow {
+      0% { opacity: 0; }
+      35% { opacity: 0.55; }
+      72% { opacity: 0.45; }
+      100% { opacity: 0; }
+    }
+
+    /* Tasks: crisp checkmark stroke draw */
+    .tasks-check {
+      stroke-dasharray: 16;
+      stroke-dashoffset: 0;
+    }
+    .anim-tasks .tasks-check {
+      animation: drawCheck 0.32s ease-out forwards;
+    }
+    @keyframes drawCheck {
+      from { stroke-dashoffset: 16; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    /* Statistics: each bar animates up & down separately */
+    .stat-bar {
+      transform-box: fill-box;
+      transform-origin: bottom center;
+    }
+    .anim-stats .stat-bar-1 { animation: barWave1 0.48s ease-in-out; }
+    .anim-stats .stat-bar-2 { animation: barWave2 0.48s ease-in-out 0.08s; }
+    .anim-stats .stat-bar-3 { animation: barWave3 0.48s ease-in-out 0.16s; }
+    @keyframes barWave1 {
+      0%, 100% { transform: scaleY(1); }
+      45% { transform: scaleY(1.45); }
+      75% { transform: scaleY(0.75); }
+    }
+    @keyframes barWave2 {
+      0%, 100% { transform: scaleY(1); }
+      45% { transform: scaleY(0.55); }
+      75% { transform: scaleY(1.22); }
+    }
+    @keyframes barWave3 {
+      0%, 100% { transform: scaleY(1); }
+      45% { transform: scaleY(1.38); }
+      75% { transform: scaleY(0.8); }
+    }
+
+    /* Settings: clean gear rotation only */
+    .settings-gear { transform-origin: 12px 12px; }
+    .anim-settings .settings-gear {
+      animation: gearRotate 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes gearRotate {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(60deg); }
+    }
+
+    /* Plus button: smooth 90deg rotate */
+    .plus-svg { transform-origin: center; }
+    .anim-plus {
+      animation: plusRotate 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes plusRotate {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(90deg); }
+    }
+
+    /* Fire: organic swaying & licking flame (no pop-up animation) */
+    .flame-outer {
+      transform-origin: 12px 21px;
+      animation: realFlameOuter 1.45s ease-in-out infinite;
+    }
+    .flame-inner {
+      transform-origin: 12px 20px;
+      animation: realFlameInner 0.95s ease-in-out infinite alternate;
+    }
+    .flame-idle .flame-outer {
+      animation-duration: 2.6s;
+      opacity: 0.72;
+    }
+    .flame-idle .flame-inner {
+      animation-duration: 1.8s;
+      opacity: 0.55;
+    }
+    .flame-active {
+      filter: drop-shadow(0 0 3px rgba(249, 115, 22, 0.45));
+    }
+    @keyframes realFlameOuter {
+      0%   { transform: skewX(-2deg) scaleY(1) scaleX(1); }
+      25%  { transform: skewX(3deg) scaleY(1.06) scaleX(0.96); }
+      50%  { transform: skewX(-3.5deg) scaleY(0.94) scaleX(1.03); }
+      75%  { transform: skewX(2.5deg) scaleY(1.04) scaleX(0.98); }
+      100% { transform: skewX(-2deg) scaleY(1) scaleX(1); }
+    }
+    @keyframes realFlameInner {
+      0%   { transform: skewX(3deg) scaleY(0.9) translateY(0.3px); opacity: 0.85; }
+      50%  { transform: skewX(-4deg) scaleY(1.12) translateY(-0.6px); opacity: 1; }
+      100% { transform: skewX(2deg) scaleY(0.96) translateY(0.1px); opacity: 0.9; }
+    }
+    .streak-pill-burst .flame-outer {
+      animation: realFlameOuter 0.42s ease-in-out 2;
+    }
+
+    /* Subtle task completion feedback */
+    .check-circle {
+      position: relative;
+      overflow: visible;
+    }
+    .check-done-pop::after {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      border-radius: 999px;
+      border: 1.5px solid #8ab4f8;
+      pointer-events: none;
+      animation: checkRingRipple 0.36s ease-out forwards;
+    }
+    @keyframes checkRingRipple {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+    .task-completing {
+      opacity: 0;
+      transition: opacity 0.24s ease;
+    }
+    .task-title-strike { position: relative; }
+    .task-title-strike.is-striking::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 52%;
+      height: 1.5px;
+      width: 100%;
+      background: #9aa0a6;
+      transform-origin: left center;
+      animation: strikeSweep 0.2s ease-out forwards;
+    }
+    @keyframes strikeSweep {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+    .counter-bump {
+      animation: counterSubtle 0.18s ease-out;
+    }
+    @keyframes counterSubtle {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    select, input[type="date"], input[type="time"] {
+      color-scheme: dark;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-black text-[#e8eaed]">
+
+  <!-- Minimal Header -->
+  <header class="sticky top-0 z-30 bg-black/92 backdrop-blur border-b border-[#1c1c22]">
+    <div class="max-w-3xl mx-auto px-4 sm:px-5 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <h1 class="text-xl font-medium tracking-tight text-[#e8eaed]">Tasks</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="streakHeaderBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#141418] border border-[#23232a] text-xs font-medium text-[#e8eaed] hover:bg-[#1c1c22] transition" title="View Statistics">
+          <span id="streakFlameIcon" class="inline-flex items-center justify-center flame-idle">
+            <svg class="w-4 h-4 overflow-visible" viewBox="0 0 24 24" fill="none">
+              <path class="flame-outer" d="M12 2.2c.6 3.1 2.8 5.2 4.8 7.4C18.5 11.4 19.2 13.3 19 15.6A7 7 0 1 1 5 15.4c-.1-2 .8-3.8 2.1-5.1.3 1.4.9 2.3 1.8 2.7C8.2 9.9 9.5 6.3 12 2.2Z" fill="#f97316" />
+              <path class="flame-inner" d="M12.2 10.6c.4 1.6 1.5 2.7 2.4 3.9.7.9 1 1.9.8 3a3.6 3.6 0 1 1-7-.3c-.1-1 .3-1.9 1-2.6.2.8.6 1.2 1.1 1.4-.2-1.7.4-3.7 1.7-5.4Z" fill="#fde047" />
+            </svg>
+          </span>
+          <span id="streakHeaderText" class="tabular-nums">0d</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-5 pt-4 pb-24 space-y-4">
+
+    <!-- ==================== HOME TAB ==================== -->
+    <section id="homeView" class="space-y-4 animate-fade-up">
+      <!-- Exam Countdown Timer (only shown on Home) -->
+      <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="examTitleDisplay" class="text-[15px] font-medium text-[#e8eaed] truncate">Final Exam</span>
+              <span id="examDateDisplay" class="text-[11px] text-[#9aa0a6]"></span>
+            </div>
+            <p id="examStatusSub" class="text-xs text-[#80868b] mt-0.5">Time remaining</p>
+          </div>
+          <button id="homeEditExamBtn" type="button" class="p-1.5 rounded-lg text-[#80868b] hover:text-[#e8eaed] hover:bg-[#1c1c22] transition" title="Manage timers in Settings">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2 mt-3.5">
+          <div class="bg-[#16161b] border border-[#23232a] rounded-xl py-2.5 text-center">
+            <div id="cdDays" class="text-xl sm:text-2xl font-medium text-[#8ab4f8] tabular-nums leading-none">00</div>
+            <div class="text-[10px] text-[#80868b] mt-1.5 uppercase tracking-wide">Days</div>
+          </div>
+          <div class="bg-[#16161b] border border-[#23232a] rounded-xl py-2.5 text-center">
+            <div id="cdHours" class="text-xl sm:text-2xl font-medium text-[#e8eaed] tabular-nums leading-none">00</div>
+            <div class="text-[10px] text-[#80868b] mt-1.5 uppercase tracking-wide">Hours</div>
+          </div>
+          <div class="bg-[#16161b] border border-[#23232a] rounded-xl py-2.5 text-center">
+            <div id="cdMins" class="text-xl sm:text-2xl font-medium text-[#e8eaed] tabular-nums leading-none">00</div>
+            <div class="text-[10px] text-[#80868b] mt-1.5 uppercase tracking-wide">Mins</div>
+          </div>
+          <div class="bg-[#16161b] border border-[#23232a] rounded-xl py-2.5 text-center">
+            <div id="cdSecs" class="text-xl sm:text-2xl font-medium text-[#9aa0a6] tabular-nums leading-none">00</div>
+            <div class="text-[10px] text-[#80868b] mt-1.5 uppercase tracking-wide">Secs</div>
+          </div>
+        </div>
+
+        <div id="examChips" class="flex items-center gap-1.5 flex-wrap mt-3"></div>
+      </div>
+
+      <!-- Selected Tabs Strip on Home -->
+      <div class="flex items-center justify-between gap-2">
+        <div id="homeTabsStrip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+        <button id="homeCustomizeBtn" type="button" class="text-[11px] font-medium text-[#9aa0a6] hover:text-[#8ab4f8] shrink-0 px-2 py-1 rounded-lg hover:bg-[#141418] transition">
+          Edit Home
+        </button>
+      </div>
+
+      <!-- Home Tasks List -->
+      <div id="homeTasksList" class="space-y-2"></div>
+    </section>
+
+    <!-- ==================== TASKS TAB ==================== -->
+    <section id="tasksView" class="hidden space-y-3.5 animate-fade-up">
+      <!-- Customizable Tab Pills -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <div id="tasksTabsStrip" class="flex items-center gap-1.5 shrink-0"></div>
+        <button id="tasksManageTabsBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs text-[#9aa0a6] border border-dashed border-[#2b2b34] hover:border-[#8ab4f8] hover:text-[#8ab4f8] shrink-0 transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>New list</span>
+        </button>
+      </div>
+
+      <!-- Search & Filter Row -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="relative flex-1 min-w-[160px]">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-[#80868b] absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="searchInput" type="text" placeholder="Search tasks" class="w-full pl-8 pr-3 py-2 text-xs bg-[#0e0e11] border border-[#23232a] rounded-xl text-[#e8eaed] placeholder:text-[#6b7280] focus:outline-none focus:border-[#8ab4f8]" />
+        </div>
+        <select id="filterSelect" aria-label="Filter tasks" class="text-xs bg-[#0e0e11] border border-[#23232a] rounded-xl px-2.5 py-2 text-[#e8eaed] focus:outline-none focus:border-[#8ab4f8]">
+          <option value="all">All</option>
+          <option value="today">Today</option>
+          <option value="overdue">Overdue</option>
+          <option value="upcoming">Upcoming</option>
+          <option value="high">High priority</option>
+          <option value="counter">Daily counter</option>
+          <option value="recurring">Recurring</option>
+        </select>
+        <select id="sortSelect" aria-label="Sort tasks" class="text-xs bg-[#0e0e11] border border-[#23232a] rounded-xl px-2.5 py-2 text-[#e8eaed] focus:outline-none focus:border-[#8ab4f8]">
+          <option value="priority">Priority</option>
+          <option value="due">Due date</option>
+          <option value="created">Newest</option>
+          <option value="title">A–Z</option>
+        </select>
+      </div>
+
+      <!-- Quick Add -->
+      <form id="quickAddForm" class="bg-[#0e0e11] border border-[#23232a] rounded-xl px-3 py-2 flex items-center gap-2 focus-within:border-[#8ab4f8] transition">
+        <i data-lucide="circle-plus" class="w-4.5 h-4.5 text-[#8ab4f8] shrink-0"></i>
+        <input id="quickAddInput" type="text" placeholder="Add a task..." class="flex-1 text-sm bg-transparent text-[#e8eaed] placeholder:text-[#6b7280] focus:outline-none min-w-0" />
+        <button id="quickAddCounterToggle" type="button" class="px-2 py-1 rounded-lg text-[11px] font-medium text-[#9aa0a6] hover:bg-[#1c1c22] shrink-0 transition" title="Track daily repetitions">
+          # Count
+        </button>
+        <button type="submit" class="px-3 py-1 rounded-lg text-xs font-medium bg-[#1a73e8] text-white hover:bg-[#1b66c9] shrink-0 transition">
+          Add
+        </button>
+      </form>
+
+      <!-- Active Tasks -->
+      <div id="activeTasksList" class="space-y-2"></div>
+
+      <!-- Completed Section -->
+      <div id="completedSection" class="hidden pt-2">
+        <button id="toggleCompletedBtn" type="button" class="flex items-center gap-1.5 text-xs font-medium text-[#9aa0a6] hover:text-[#e8eaed] py-1.5 transition">
+          <i data-lucide="chevron-down" id="completedChevron" class="w-4 h-4 transition-transform"></i>
+          <span>Completed (<span id="completedCountBadge">0</span>)</span>
+        </button>
+        <div id="completedTasksList" class="space-y-2 mt-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== STATISTICS TAB ==================== -->
+    <section id="statsView" class="hidden space-y-4 animate-fade-up">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="text-base font-medium text-[#e8eaed]">Statistics</h2>
+        <div class="flex items-center gap-2">
+          <div class="inline-flex rounded-lg bg-[#0e0e11] p-0.5 border border-[#23232a]">
+            <button id="rangeWeekBtn" type="button" class="px-3 py-1 rounded-md text-xs font-medium transition">Weekly</button>
+            <button id="rangeMonthBtn" type="button" class="px-3 py-1 rounded-md text-xs font-medium transition">Monthly</button>
+          </div>
+          <button id="samplePreviewBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-[#23232a] bg-[#0e0e11] text-[#9aa0a6] hover:text-[#e8eaed] transition">
+            <span id="samplePreviewLabel">Preview</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-3.5">
+          <div class="text-[11px] text-[#9aa0a6]">Completed</div>
+          <div id="kpiCompleted" class="text-2xl font-medium text-[#e8eaed] mt-1 tabular-nums">0</div>
+        </div>
+        <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-3.5">
+          <div class="text-[11px] text-[#9aa0a6]">Daily reps</div>
+          <div id="kpiReps" class="text-2xl font-medium text-[#8ab4f8] mt-1 tabular-nums">0</div>
+        </div>
+        <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-3.5">
+          <div class="text-[11px] text-[#9aa0a6]">Active days</div>
+          <div id="kpiActiveDays" class="text-2xl font-medium text-emerald-400 mt-1 tabular-nums">0 / 7</div>
+          <div id="kpiRateSub" class="text-[10px] text-[#80868b] mt-0.5">0%</div>
+        </div>
+        <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-3.5">
+          <div class="text-[11px] text-[#9aa0a6]">Streak</div>
+          <div id="kpiStreak" class="text-2xl font-medium text-amber-400 mt-1 tabular-nums">0d</div>
+          <div id="kpiBestStreak" class="text-[10px] text-[#80868b] mt-0.5">Best: 0d</div>
+        </div>
+      </div>
+
+      <!-- Daily Activity Chart -->
+      <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="activityChartTitle" class="text-sm font-medium text-[#e8eaed]">Last 7 days</h3>
+          <span class="text-[11px] text-[#80868b]">Completed & reps</span>
+        </div>
+        <div class="relative h-60 w-full">
+          <canvas id="activityChart"></canvas>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-4">
+          <h3 class="text-sm font-medium text-[#e8eaed] mb-3">By list</h3>
+          <div class="relative h-52 w-full">
+            <canvas id="tabBreakdownChart"></canvas>
+          </div>
+        </div>
+        <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-4">
+          <h3 class="text-sm font-medium text-[#e8eaed] mb-3">By priority</h3>
+          <div class="relative h-52 w-full">
+            <canvas id="priorityChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- 30-day Heatmap -->
+      <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-medium text-[#e8eaed]">30-day consistency</h3>
+          <div class="flex items-center gap-1 text-[10px] text-[#80868b]">
+            <span>Less</span>
+            <span class="w-2.5 h-2.5 rounded-sm bg-[#16161b] inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-sm bg-[#1e3a8a] inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-sm bg-[#2563eb] inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-sm bg-[#8ab4f8] inline-block"></span>
+            <span>More</span>
+          </div>
+        </div>
+        <div id="heatmapGrid" class="grid grid-cols-10 gap-1.5"></div>
+      </div>
+
+      <!-- Top Repeated Tasks -->
+      <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-4">
+        <h3 class="text-sm font-medium text-[#e8eaed] mb-2">Most repeated tasks</h3>
+        <div id="topCountersList" class="space-y-1.5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== SETTINGS TAB ==================== -->
+    <section id="settingsView" class="hidden space-y-4 animate-fade-up">
+      <h2 class="text-base font-medium text-[#e8eaed]">Settings</h2>
+
+      <!-- Home Screen Selected Tabs -->
+      <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-medium text-[#e8eaed]">Home tabs</h3>
+          <p class="text-xs text-[#9aa0a6] mt-0.5">Choose which tabs appear on your Home screen.</p>
+        </div>
+        <div id="homeTabsPickerList" class="space-y-2"></div>
+      </div>
+
+      <!-- Manage Custom Tabs / Lists -->
+      <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-medium text-[#e8eaed]">Custom lists</h3>
+          <p class="text-xs text-[#9aa0a6] mt-0.5">Add, rename, reorder, or remove your task lists.</p>
+        </div>
+        <div id="customTabsManagerList" class="space-y-2"></div>
+        <form id="addTabForm" class="flex items-center gap-2 pt-1">
+          <input id="newTabNameInput" type="text" required maxlength="24" placeholder="New list name" class="flex-1 px-3 py-2 text-xs bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed] placeholder:text-[#6b7280] focus:outline-none focus:border-[#8ab4f8]" />
+          <select id="newTabColorInput" aria-label="List color" class="px-2 py-2 text-xs bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed]">
+            <option value="#8ab4f8">Blue</option>
+            <option value="#a78bfa">Violet</option>
+            <option value="#34d399">Green</option>
+            <option value="#fbbf24">Amber</option>
+            <option value="#fb7185">Rose</option>
+          </select>
+          <button type="submit" class="px-3.5 py-2 text-xs font-medium bg-[#1a73e8] text-white rounded-xl hover:bg-[#1b66c9] transition">Add</button>
+        </form>
+      </div>
+
+      <!-- Exam Countdown Timers -->
+      <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-medium text-[#e8eaed]">Exam countdown timers</h3>
+          <p class="text-xs text-[#9aa0a6] mt-0.5">Set the countdown shown on Home.</p>
+        </div>
+        <div id="examManagerList" class="space-y-2"></div>
+        <form id="addExamForm" class="space-y-2.5 pt-1">
+          <input id="newExamTitleInput" type="text" required placeholder="Exam name (e.g., Surgery Finals)" class="w-full px-3 py-2 text-xs bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed] placeholder:text-[#6b7280] focus:outline-none focus:border-[#8ab4f8]" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="newExamDateInput" type="date" required class="px-3 py-2 text-xs bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed]" />
+            <input id="newExamTimeInput" type="time" value="09:00" class="px-3 py-2 text-xs bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed]" />
+          </div>
+          <button type="submit" class="w-full py-2 text-xs font-medium bg-[#16161b] hover:bg-[#222229] border border-[#2b2b34] text-[#8ab4f8] rounded-xl transition">Add exam timer</button>
+        </form>
+      </div>
+
+      <!-- Backup & Google Drive -->
+      <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-medium text-[#e8eaed]">Backup & Google Drive</h3>
+          <p id="lastBackupText" class="text-xs text-[#9aa0a6] mt-0.5">Last backup: Never</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="exportJsonBtn" type="button" class="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-medium bg-[#1a73e8] text-white hover:bg-[#1b66c9] transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Export JSON</span>
+          </button>
+          <label class="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-medium bg-[#16161b] border border-[#26262f] text-[#e8eaed] hover:bg-[#1f1f26] cursor-pointer transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>Import JSON</span>
+            <input id="importJsonInput" type="file" accept=".json,application/json" class="sr-only" />
+          </label>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="copyBackupBtn" type="button" class="flex-1 py-2 rounded-xl text-xs font-medium bg-[#16161b] border border-[#26262f] text-[#9aa0a6] hover:text-[#e8eaed] transition">Copy backup JSON</button>
+          <button id="resetAppDataBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium text-rose-400 border border-rose-500/30 hover:bg-rose-500/10 transition">Clear data</button>
+        </div>
+        <div class="pt-2 border-t border-[#1c1c22] space-y-2">
+          <div class="text-xs text-[#9aa0a6]">Optional Google Drive OAuth Client ID (for self-hosted sync)</div>
+          <div class="flex items-center gap-2">
+            <input id="driveClientIdInput" type="text" placeholder="xxxxxx.apps.googleusercontent.com" class="flex-1 px-3 py-1.5 text-xs bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed] placeholder:text-[#6b7280] focus:outline-none focus:border-[#8ab4f8]" />
+            <button id="saveDriveClientIdBtn" type="button" class="px-3 py-1.5 text-xs font-medium bg-[#16161b] border border-[#2b2b34] text-[#e8eaed] rounded-xl hover:bg-[#222229] transition">Save</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- About & Version -->
+      <div class="bg-[#0e0e11] border border-[#1e1e24] rounded-2xl p-4 flex items-center justify-between">
+        <div>
+          <div class="text-sm font-medium text-[#e8eaed]">Tasks</div>
+          <div class="text-xs text-[#80868b]">AMOLED Dark · Google Sans · Local Auto-Save</div>
+        </div>
+        <span id="appVersionBadge" class="text-xs font-medium text-[#8ab4f8] bg-[rgba(138,180,248,0.12)] border border-[rgba(138,180,248,0.25)] px-2.5 py-1 rounded-full">v2.3.0</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- Primary Navigation Bar: Home | Tasks | + | Statistics | Settings -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-black/95 backdrop-blur border-t border-[#1c1c22]">
+    <div class="max-w-3xl mx-auto px-2 h-16 grid grid-cols-5 items-center">
+      <button id="navHomeBtn" type="button" class="nav-item flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium transition">
+        <span class="nav-icon-wrap">
+          <svg class="nav-svg w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5L12 3l9 7.5" />
+            <path d="M5 9.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+            <rect class="home-door-light" x="9.5" y="13.5" width="5" height="6.5" rx="0.5" fill="currentColor" stroke="none" />
+            <path class="home-door-leaf" d="M9.5 20v-6.5h5V20Z" fill="rgba(138,180,248,0.12)" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+        </span>
+        <span>Home</span>
+      </button>
+
+      <button id="navTasksBtn" type="button" class="nav-item flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium transition">
+        <span class="nav-icon-wrap">
+          <svg class="nav-svg w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="4" width="16" height="16" rx="3" />
+            <path class="tasks-check" d="M8.5 12.2l2.3 2.3 4.7-4.8" />
+          </svg>
+        </span>
+        <span>Tasks</span>
+      </button>
+
+      <div class="flex items-center justify-center">
+        <button id="navAddBtn" type="button" aria-label="New task" class="w-11 h-11 rounded-2xl bg-[#1a73e8] hover:bg-[#1b66c9] text-white flex items-center justify-center transition-colors">
+          <svg class="plus-svg w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        </button>
+      </div>
+
+      <button id="navStatsBtn" type="button" class="nav-item flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium transition">
+        <span class="nav-icon-wrap">
+          <svg class="nav-svg w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <rect class="stat-bar stat-bar-1" x="5" y="11" width="3" height="8" rx="1.2" fill="currentColor" stroke="none" />
+            <rect class="stat-bar stat-bar-2" x="10.5" y="6" width="3" height="13" rx="1.2" fill="currentColor" stroke="none" />
+            <rect class="stat-bar stat-bar-3" x="16" y="13" width="3" height="6" rx="1.2" fill="currentColor" stroke="none" />
+          </svg>
+        </span>
+        <span>Statistics</span>
+      </button>
+
+      <button id="navSettingsBtn" type="button" class="nav-item flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium transition">
+        <span class="nav-icon-wrap">
+          <svg class="nav-svg w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <g class="settings-gear">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </g>
+          </svg>
+        </span>
+        <span>Settings</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Toast -->
+  <div id="toastContainer" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Task Create / Edit Modal -->
+  <div id="taskModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center sm:p-4 modal-backdrop">
+    <div class="bg-[#0e0e11] border border-[#23232a] rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col animate-fade-up">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-[#1c1c22]">
+        <h3 id="taskModalTitle" class="text-[15px] font-medium text-[#e8eaed]">New task</h3>
+        <button type="button" data-close-modal="taskModal" class="p-1.5 rounded-lg text-[#9aa0a6] hover:text-[#e8eaed] hover:bg-[#1c1c22]">
+          <i data-lucide="x" class="w-4.5 h-4.5"></i>
+        </button>
+      </div>
+      <form id="taskForm" class="p-5 space-y-4 overflow-y-auto">
+        <input type="hidden" id="editTaskId" />
+        <div>
+          <label for="taskTitleInput" class="block text-xs text-[#9aa0a6] mb-1">Title</label>
+          <input id="taskTitleInput" type="text" required placeholder="e.g., Practice MCQ set" class="w-full px-3 py-2.5 text-sm bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed] placeholder:text-[#6b7280] focus:outline-none focus:border-[#8ab4f8]" />
+        </div>
+        <div>
+          <label for="taskNotesInput" class="block text-xs text-[#9aa0a6] mb-1">Notes</label>
+          <textarea id="taskNotesInput" rows="2" placeholder="Optional details" class="w-full px-3 py-2 text-sm bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed] placeholder:text-[#6b7280] focus:outline-none focus:border-[#8ab4f8] resize-none"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="taskTabInput" class="block text-xs text-[#9aa0a6] mb-1">List</label>
+            <select id="taskTabInput" class="w-full px-3 py-2 text-sm bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed] focus:outline-none focus:border-[#8ab4f8]"></select>
+          </div>
+          <div>
+            <label for="taskPriorityInput" class="block text-xs text-[#9aa0a6] mb-1">Priority</label>
+            <select id="taskPriorityInput" class="w-full px-3 py-2 text-sm bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed] focus:outline-none focus:border-[#8ab4f8]">
+              <option value="high">High</option>
+              <option value="medium" selected>Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="taskDueInput" class="block text-xs text-[#9aa0a6] mb-1">Due date</label>
+            <input id="taskDueInput" type="date" class="w-full px-3 py-2 text-sm bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed] focus:outline-none focus:border-[#8ab4f8]" />
+          </div>
+          <div>
+            <label for="taskRecurrenceInput" class="block text-xs text-[#9aa0a6] mb-1">Repeat</label>
+            <select id="taskRecurrenceInput" class="w-full px-3 py-2 text-sm bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed] focus:outline-none focus:border-[#8ab4f8]">
+              <option value="none">No repeat</option>
+              <option value="daily">Daily</option>
+              <option value="weekdays">Weekdays</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="custom">Custom days</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="customRepeatWrap" class="hidden">
+          <label for="taskCustomDaysInput" class="block text-xs text-[#9aa0a6] mb-1">Repeat every N days</label>
+          <input id="taskCustomDaysInput" type="number" min="1" max="365" value="3" class="w-28 px-3 py-1.5 text-sm bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed]" />
+        </div>
+
+        <div>
+          <label for="taskTagsInput" class="block text-xs text-[#9aa0a6] mb-1">Tags (comma separated)</label>
+          <input id="taskTagsInput" type="text" placeholder="exam, reading" class="w-full px-3 py-2 text-sm bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed] placeholder:text-[#6b7280] focus:outline-none focus:border-[#8ab4f8]" />
+        </div>
+
+        <!-- Daily Repetition Counter -->
+        <div class="bg-[#16161b] border border-[#26262f] rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-medium text-[#e8eaed]">Track daily count</div>
+              <div class="text-[11px] text-[#80868b]">Count how many times you do this today</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="taskHasCounterInput" type="checkbox" class="sr-only peer" />
+              <div class="w-9 h-5 bg-[#2a2a35] rounded-full peer peer-checked:bg-[#1a73e8] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+            </label>
+          </div>
+          <div id="counterTargetWrap" class="hidden flex items-center gap-2.5">
+            <label for="taskCounterTargetInput" class="text-xs text-[#9aa0a6]">Daily target:</label>
+            <input id="taskCounterTargetInput" type="number" min="1" max="500" value="5" class="w-20 px-2.5 py-1 text-sm bg-[#0e0e11] border border-[#2b2b34] rounded-lg text-[#e8eaed]" />
+            <span class="text-xs text-[#80868b]">times / day</span>
+          </div>
+        </div>
+
+        <!-- Subtasks -->
+        <div class="space-y-2">
+          <label class="block text-xs text-[#9aa0a6]">Subtasks</label>
+          <div id="modalSubtasksList" class="space-y-1.5"></div>
+          <div class="flex items-center gap-2">
+            <input id="newSubtaskInput" type="text" placeholder="Add subtask" class="flex-1 px-3 py-1.5 text-xs bg-[#16161b] border border-[#26262f] rounded-xl text-[#e8eaed] placeholder:text-[#6b7280] focus:outline-none focus:border-[#8ab4f8]" />
+            <button id="addSubtaskBtn" type="button" class="px-3 py-1.5 text-xs font-medium bg-[#1c1c22] hover:bg-[#26262f] text-[#e8eaed] rounded-xl transition">Add</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-[#1c1c22]">
+          <button id="deleteTaskModalBtn" type="button" class="hidden px-3 py-2 text-xs font-medium text-rose-400 hover:bg-rose-500/10 rounded-xl transition">Delete</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" data-close-modal="taskModal" class="px-3.5 py-2 text-xs font-medium text-[#9aa0a6] hover:bg-[#1c1c22] rounded-xl transition">Cancel</button>
+            <button type="submit" class="px-4 py-2 text-xs font-medium bg-[#1a73e8] text-white hover:bg-[#1b66c9] rounded-xl transition">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const APP_VERSION = '2.3.0';
+      const STORAGE_KEY = 'tasks_amoled_v2';
+
+      function toDateKey(d = new Date()) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function addDays(dateKey, days) {
+        const [y, m, d] = dateKey.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        dt.setDate(dt.getDate() + days);
+        return toDateKey(dt);
+      }
+
+      function formatShortDate(dateKey) {
+        if (!dateKey) return '';
+        const today = toDateKey();
+        const tomorrow = addDays(today, 1);
+        const yesterday = addDays(today, -1);
+        if (dateKey === today) return 'Today';
+        if (dateKey === tomorrow) return 'Tomorrow';
+        if (dateKey === yesterday) return 'Yesterday';
+        const [y, m, d] = dateKey.split('-').map(Number);
+        return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      }
+
+      function uid(prefix = 'id') {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function defaultState() {
+        const today = toDateKey();
+        const exDate = new Date();
+        exDate.setDate(exDate.getDate() + 45);
+        return {
+          tabs: [
+            { id: 'today', name: 'Today', color: '#8ab4f8', system: true },
+            { id: 'all', name: 'All', color: '#9aa0a6', system: true },
+            { id: 'study', name: 'Study', color: '#a78bfa', system: false },
+            { id: 'personal', name: 'Personal', color: '#34d399', system: false }
+          ],
+          homeTabIds: ['today'],
+          activeHomeTabId: 'today',
+          activeTasksTabId: 'all',
+          activeNav: 'home', // 'home' | 'tasks' | 'stats' | 'settings'
+          exams: [
+            { id: 'exam_1', title: 'Final Exam', date: toDateKey(exDate), time: '09:00' }
+          ],
+          activeExamId: 'exam_1',
+          tasks: [
+            {
+              id: 't_1',
+              title: 'Practice MCQ set',
+              notes: 'Track each completed block today.',
+              tabId: 'study',
+              priority: 'high',
+              dueDate: today,
+              recurrence: 'daily',
+              customDays: 1,
+              tags: ['exam'],
+              hasCounter: true,
+              counterTarget: 5,
+              subtasks: [],
+              completed: false,
+              completedAt: null,
+              createdAt: today
+            },
+            {
+              id: 't_2',
+              title: 'Revise key chapter summary',
+              notes: 'High-yield diagrams and recall notes.',
+              tabId: 'study',
+              priority: 'medium',
+              dueDate: today,
+              recurrence: 'none',
+              customDays: 1,
+              tags: ['revision'],
+              hasCounter: false,
+              counterTarget: 1,
+              subtasks: [
+                { id: 's_1', title: 'Skim headings', done: false },
+                { id: 's_2', title: 'Active recall check', done: false }
+              ],
+              completed: false,
+              completedAt: null,
+              createdAt: today
+            }
+          ],
+          history: {},
+          driveClientId: '',
+          lastBackupAt: null
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('dayflow_tasks_v1');
+          if (!raw) return defaultState();
+          const parsed = JSON.parse(raw);
+          const def = defaultState();
+          if (!parsed || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.tabs)) return def;
+          parsed.homeTabIds = Array.isArray(parsed.homeTabIds) && parsed.homeTabIds.length ? parsed.homeTabIds : ['today'];
+          parsed.activeHomeTabId = parsed.activeHomeTabId || parsed.homeTabIds[0];
+          parsed.activeTasksTabId = parsed.activeTasksTabId || 'all';
+          parsed.activeNav = parsed.activeNav || 'home';
+          parsed.history = parsed.history || {};
+          if (!Array.isArray(parsed.exams) || !parsed.exams.length) {
+            parsed.exams = def.exams;
+            parsed.activeExamId = def.activeExamId;
+          }
+          return parsed;
+        } catch (e) {
+          return defaultState();
+        }
+      }
+
+      let state = loadState();
+      let showCompleted = false;
+      let statsRange = 'week';
+      let previewSample = false;
+      let quickAddCounterOn = false;
+      let modalSubtasks = [];
+      let countdownId = null;
+      let activityChart = null;
+      let tabBreakdownChart = null;
+      let priorityChart = null;
+      let resetArmed = false;
+
+      function saveState(msg) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+        if (msg) showToast(msg);
+      }
+
+      function showToast(msg, tone = 'info') {
+        const c = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const cls = tone === 'error'
+          ? 'bg-rose-600 text-white'
+          : 'bg-[#1c1c22] border border-[#2f2f38] text-[#e8eaed]';
+        el.className = `${cls} px-3.5 py-2 rounded-full text-xs font-medium shadow-xl animate-fade-up`;
+        el.textContent = msg;
+        c.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => el.remove(), 220);
+        }, 2000);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function ensureDayHistory(dk = toDateKey()) {
+        if (!state.history[dk]) state.history[dk] = { completedTasks: [], counts: {} };
+        if (!Array.isArray(state.history[dk].completedTasks)) state.history[dk].completedTasks = [];
+        if (!state.history[dk].counts) state.history[dk].counts = {};
+        return state.history[dk];
+      }
+
+      function getTodayCount(taskId) {
+        const d = state.history[toDateKey()];
+        return d && d.counts && d.counts[taskId] ? d.counts[taskId] : 0;
+      }
+
+      function isDayActive(dk, h) {
+        const d = h[dk];
+        if (!d) return false;
+        return (d.completedTasks || []).length > 0 || Object.values(d.counts || {}).reduce((a, b) => a + b, 0) > 0;
+      }
+
+      function computeStreaks(h = state.history) {
+        const today = toDateKey();
+        let current = 0;
+        let check = isDayActive(today, h) ? today : addDays(today, -1);
+        while (isDayActive(check, h)) {
+          current++;
+          check = addDays(check, -1);
+          if (current > 3650) break;
+        }
+        const dates = Object.keys(h).filter(k => isDayActive(k, h)).sort();
+        let best = 0, run = 0, prev = null;
+        for (const k of dates) {
+          run = (prev && addDays(prev, 1) === k) ? run + 1 : 1;
+          if (run > best) best = run;
+          prev = k;
+        }
+        return { current, best: Math.max(best, current) };
+      }
+
+      function getTabMeta(tabId) {
+        return state.tabs.find(t => t.id === tabId) || { id: tabId, name: 'General', color: '#9aa0a6' };
+      }
+
+      function openModal(id) {
+        const el = document.getElementById(id);
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+
+      // ---------- Countdown ----------
+      function getActiveExam() {
+        return state.exams.find(e => e.id === state.activeExamId) || state.exams[0];
+      }
+
+      function updateCountdown() {
+        const ex = getActiveExam();
+        if (!ex) return;
+        const target = new Date(`${ex.date}T${ex.time || '09:00'}:00`);
+        const diff = target.getTime() - Date.now();
+        document.getElementById('examTitleDisplay').textContent = ex.title;
+        document.getElementById('examDateDisplay').textContent = target.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        if (diff <= 0) {
+          ['cdDays', 'cdHours', 'cdMins', 'cdSecs'].forEach(id => { document.getElementById(id).textContent = '00'; });
+          document.getElementById('examStatusSub').textContent = 'Exam date reached';
+          return;
+        }
+        const total = Math.floor(diff / 1000);
+        const days = Math.floor(total / 86400);
+        document.getElementById('cdDays').textContent = String(days).padStart(2, '0');
+        document.getElementById('cdHours').textContent = String(Math.floor((total % 86400) / 3600)).padStart(2, '0');
+        document.getElementById('cdMins').textContent = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+        document.getElementById('cdSecs').textContent = String(total % 60).padStart(2, '0');
+        document.getElementById('examStatusSub').textContent = days >= 7 ? `${(days / 7).toFixed(1)} weeks left` : 'Final week';
+      }
+
+      function renderExamChips() {
+        const wrap = document.getElementById('examChips');
+        wrap.innerHTML = '';
+        if (state.exams.length <= 1) return;
+        state.exams.forEach(ex => {
+          const active = ex.id === state.activeExamId;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `px-2.5 py-1 rounded-full text-[11px] font-medium border transition ${
+            active ? 'bg-[rgba(138,180,248,0.14)] text-[#8ab4f8] border-[rgba(138,180,248,0.3)]' : 'bg-[#16161b] text-[#9aa0a6] border-[#23232a]'
+          }`;
+          b.textContent = ex.title;
+          b.addEventListener('click', () => {
+            state.activeExamId = ex.id;
+            saveState();
+            renderExamChips();
+            updateCountdown();
+          });
+          wrap.appendChild(b);
+        });
+      }
+
+      function startCountdown() {
+        if (countdownId) clearInterval(countdownId);
+        updateCountdown();
+        countdownId = setInterval(updateCountdown, 1000);
+      }
+
+      // ---------- Task Actions ----------
+      function nextDueDate(currentDate, recurrence, customDays = 1) {
+        const base = currentDate || toDateKey();
+        if (recurrence === 'daily') return addDays(base, 1);
+        if (recurrence === 'weekly') return addDays(base, 7);
+        if (recurrence === 'monthly') {
+          const [y, m, d] = base.split('-').map(Number);
+          return toDateKey(new Date(y, m, d));
+        }
+        if (recurrence === 'weekdays') {
+          const [y, m, d] = base.split('-').map(Number);
+          const dt = new Date(y, m - 1, d);
+          do { dt.setDate(dt.getDate() + 1); } while (dt.getDay() === 0 || dt.getDay() === 6);
+          return toDateKey(dt);
+        }
+        if (recurrence === 'custom') return addDays(base, Math.max(1, Number(customDays) || 1));
+        return base;
+      }
+
+      function spawnSparks(originEl, palette = ['#8ab4f8', '#1a73e8', '#34d399', '#fbbf24']) {
+        if (!originEl) return;
+        const r = originEl.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        for (let i = 0; i < 10; i++) {
+          const dot = document.createElement('span');
+          const angle = (Math.PI * 2 * i) / 10 + (Math.random() * 0.4 - 0.2);
+          const dist = 22 + Math.random() * 24;
+          dot.className = 'spark-particle';
+          dot.style.left = `${cx}px`;
+          dot.style.top = `${cy}px`;
+          dot.style.backgroundColor = palette[i % palette.length];
+          dot.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+          dot.style.setProperty('--ty', `${Math.sin(angle) * dist}px`);
+          document.body.appendChild(dot);
+          setTimeout(() => dot.remove(), 580);
+        }
+      }
+
+      function pulseStreakPill() {
+        const pill = document.getElementById('streakHeaderBtn');
+        if (!pill) return;
+        pill.classList.remove('streak-pill-burst');
+        void pill.offsetWidth;
+        pill.classList.add('streak-pill-burst');
+      }
+
+      function triggerNavIconAnim(key) {
+        document.querySelectorAll('.nav-svg, .plus-svg').forEach(el => {
+          el.classList.remove('anim-home', 'anim-tasks', 'anim-stats', 'anim-settings', 'anim-plus');
+        });
+        const map = {
+          home: ['#navHomeBtn .nav-svg', 'anim-home'],
+          tasks: ['#navTasksBtn .nav-svg', 'anim-tasks'],
+          stats: ['#navStatsBtn .nav-svg', 'anim-stats'],
+          settings: ['#navSettingsBtn .nav-svg', 'anim-settings'],
+          add: ['#navAddBtn .plus-svg', 'anim-plus']
+        };
+        const entry = map[key];
+        if (!entry) return;
+        const icon = document.querySelector(entry[0]);
+        if (!icon) return;
+        void icon.offsetWidth;
+        icon.classList.add(entry[1]);
+      }
+
+      function toggleTaskComplete(taskId, checkBtnEl = null, cardEl = null) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        const prevStreak = computeStreaks().current;
+        const today = toDateKey();
+        const day = ensureDayHistory(today);
+
+        const applyCommit = () => {
+          if (!task.completed) {
+            day.completedTasks.push({ id: task.id, title: task.title, tabId: task.tabId, priority: task.priority, at: new Date().toISOString() });
+            if (task.recurrence && task.recurrence !== 'none') {
+              task.dueDate = nextDueDate(task.dueDate || today, task.recurrence, task.customDays);
+              if (Array.isArray(task.subtasks)) task.subtasks.forEach(s => { s.done = false; });
+              showToast(`Repeated for ${formatShortDate(task.dueDate)}`);
+            } else {
+              task.completed = true;
+              task.completedAt = today;
+              showToast('Completed');
+            }
+          } else {
+            task.completed = false;
+            task.completedAt = null;
+            day.completedTasks = day.completedTasks.filter(c => c.id !== task.id);
+          }
+          saveState();
+          renderAll();
+          const newStreak = computeStreaks().current;
+          if (newStreak > prevStreak) {
+            setTimeout(pulseStreakPill, 60);
+          }
+        };
+
+        if (!task.completed && checkBtnEl && cardEl) {
+          checkBtnEl.classList.add('bg-[#1a73e8]', 'border-[#1a73e8]', 'text-white', 'check-done-pop');
+          checkBtnEl.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+          const titleEl = cardEl.querySelector('.task-title-strike');
+          if (titleEl) titleEl.classList.add('is-striking');
+          setTimeout(() => { cardEl.classList.add('task-completing'); }, 150);
+          setTimeout(applyCommit, 380);
+        } else {
+          applyCommit();
+        }
+      }
+
+      function adjustCounter(taskId, delta, sourceEl = null) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        const prevStreak = computeStreaks().current;
+        const today = toDateKey();
+        const day = ensureDayHistory(today);
+        const next = Math.max(0, (day.counts[taskId] || 0) + delta);
+        day.counts[taskId] = next;
+        const target = Math.max(1, Number(task.counterTarget) || 1);
+        if (delta > 0 && next === target) {
+          if (!day.completedTasks.some(c => c.id === task.id)) {
+            day.completedTasks.push({ id: task.id, title: task.title, tabId: task.tabId, priority: task.priority, at: new Date().toISOString() });
+          }
+          showToast(`Target reached (${next}/${target})`);
+        }
+        saveState();
+        renderAll();
+        if (delta > 0 && computeStreaks().current > prevStreak) {
+          setTimeout(pulseStreakPill, 60);
+        }
+      }
+
+      function renderTaskCard(task) {
+        const today = toDateKey();
+        const isOverdue = !task.completed && task.dueDate && task.dueDate < today;
+        const meta = getTabMeta(task.tabId);
+        const count = task.hasCounter ? getTodayCount(task.id) : 0;
+        const target = Math.max(1, Number(task.counterTarget) || 1);
+        const targetHit = task.hasCounter && count >= target;
+
+        const pDot = { high: 'bg-rose-400', medium: 'bg-amber-400', low: 'bg-[#6b7280]' }[task.priority || 'medium'];
+
+        const el = document.createElement('div');
+        el.className = `task-row rounded-2xl p-3.5 ${task.completed ? 'opacity-50' : ''}`;
+
+        const subtasksHtml = (task.subtasks && task.subtasks.length && !task.completed)
+          ? `<div class="mt-2.5 pl-8 space-y-1.5 border-t border-[#1c1c22] pt-2">
+              ${task.subtasks.map(st => `
+                <label class="flex items-center gap-2 text-xs cursor-pointer">
+                  <input type="checkbox" data-st="${st.id}" class="sub-cb accent-[#1a73e8] rounded" ${st.done ? 'checked' : ''} />
+                  <span class="${st.done ? 'line-through text-[#6b7280]' : 'text-[#c4c7c5]'}">${escapeHtml(st.title)}</span>
+                </label>
+              `).join('')}
+            </div>`
+          : '';
+
+        const counterHtml = (task.hasCounter && !task.completed)
+          ? `<div class="flex items-center gap-1 bg-[#16161b] border border-[#26262f] rounded-xl p-1 shrink-0">
+              <button type="button" class="cnt-dec w-6 h-6 rounded-lg text-[#9aa0a6] hover:bg-[#23232a] hover:text-white flex items-center justify-center text-sm">−</button>
+              <span class="min-w-[36px] text-center text-xs font-medium tabular-nums ${targetHit ? 'text-emerald-400' : 'text-[#e8eaed]'}">${count}/${target}</span>
+              <button type="button" class="cnt-inc w-6 h-6 rounded-lg bg-[#1a73e8] hover:bg-[#1b66c9] text-white flex items-center justify-center text-sm">+</button>
+            </div>`
+          : '';
+
+        el.innerHTML = `
+          <div class="flex items-start gap-3">
+            <button type="button" class="check-circle mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+              task.completed || targetHit ? 'bg-[#1a73e8] border-[#1a73e8] text-white' : 'border-[#5f6368] hover:border-[#8ab4f8]'
+            }">
+              ${(task.completed || targetHit) ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
+            </button>
+            <div class="flex-1 min-w-0 cursor-pointer edit-trigger">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="task-title-strike text-[14px] ${task.completed ? 'line-through text-[#80868b]' : 'text-[#e8eaed]'} leading-snug">${escapeHtml(task.title)}</span>
+                ${task.recurrence && task.recurrence !== 'none' ? `<span class="text-[10px] text-[#8ab4f8] bg-[rgba(138,180,248,0.12)] px-1.5 py-0.5 rounded-full">${escapeHtml(task.recurrence)}</span>` : ''}
+              </div>
+              ${task.notes ? `<p class="text-xs text-[#9aa0a6] mt-0.5 line-clamp-1">${escapeHtml(task.notes)}</p>` : ''}
+              <div class="flex items-center gap-2 flex-wrap mt-1.5 text-[11px] text-[#80868b]">
+                ${task.dueDate ? `<span class="${isOverdue ? 'text-rose-400 font-medium' : ''}">${formatShortDate(task.dueDate)}</span>` : ''}
+                <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full ${pDot}"></span>${escapeHtml(task.priority || 'medium')}</span>
+                <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full" style="background:${meta.color}"></span>${escapeHtml(meta.name)}</span>
+                ${(task.tags || []).map(tag => `<span class="text-[#9aa0a6]">#${escapeHtml(tag)}</span>`).join('')}
+              </div>
+            </div>
+            ${counterHtml}
+          </div>
+          ${subtasksHtml}
+        `;
+
+        const cbBtn = el.querySelector('.check-circle');
+        cbBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleTaskComplete(task.id, cbBtn, el); });
+        el.querySelector('.edit-trigger').addEventListener('click', () => openTaskModal(task));
+        const dec = el.querySelector('.cnt-dec');
+        const inc = el.querySelector('.cnt-inc');
+        if (dec) dec.addEventListener('click', (e) => { e.stopPropagation(); adjustCounter(task.id, -1, dec); });
+        if (inc) inc.addEventListener('click', (e) => {
+          e.stopPropagation();
+          inc.classList.remove('counter-bump');
+          void inc.offsetWidth;
+          inc.classList.add('counter-bump');
+          adjustCounter(task.id, 1, inc);
+        });
+        el.querySelectorAll('.sub-cb').forEach(cb => {
+          cb.addEventListener('change', (e) => {
+            const st = task.subtasks.find(s => s.id === e.target.getAttribute('data-st'));
+            if (st) { st.done = e.target.checked; saveState(); renderAll(); }
+          });
+        });
+        return el;
+      }
+
+      // ---------- HOME VIEW ----------
+      function renderHomeView() {
+        renderExamChips();
+        updateCountdown();
+
+        // Ensure valid homeTabIds
+        state.homeTabIds = state.homeTabIds.filter(id => state.tabs.some(t => t.id === id));
+        if (!state.homeTabIds.length) state.homeTabIds = ['today'];
+        if (!state.homeTabIds.includes(state.activeHomeTabId)) state.activeHomeTabId = state.homeTabIds[0];
+
+        const strip = document.getElementById('homeTabsStrip');
+        strip.innerHTML = '';
+        state.homeTabIds.forEach(tid => {
+          const t = getTabMeta(tid);
+          const active = tid === state.activeHomeTabId;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `px-3 py-1.5 rounded-full text-xs font-medium border shrink-0 transition ${
+            active
+              ? 'bg-[rgba(138,180,248,0.14)] text-[#8ab4f8] border-[rgba(138,180,248,0.3)]'
+              : 'bg-[#0e0e11] text-[#9aa0a6] border-[#23232a] hover:text-[#e8eaed]'
+          }`;
+          b.textContent = t.name;
+          b.addEventListener('click', () => { state.activeHomeTabId = tid; saveState(); renderHomeView(); });
+          strip.appendChild(b);
+        });
+
+        const today = toDateKey();
+        const tasks = state.tasks.filter(t => {
+          if (t.completed) return false;
+          if (state.activeHomeTabId === 'today') return !t.dueDate || t.dueDate <= today;
+          if (state.activeHomeTabId === 'all') return true;
+          return t.tabId === state.activeHomeTabId;
+        });
+        const pRank = { high: 0, medium: 1, low: 2 };
+        tasks.sort((a, b) => (pRank[a.priority] ?? 1) - (pRank[b.priority] ?? 1));
+
+        const list = document.getElementById('homeTasksList');
+        list.innerHTML = '';
+        if (!tasks.length) {
+          list.innerHTML = `<div class="bg-[#0e0e11] border border-dashed border-[#26262f] rounded-2xl p-8 text-center text-xs text-[#80868b]">No pending tasks in ${escapeHtml(getTabMeta(state.activeHomeTabId).name)}.</div>`;
+        } else {
+          tasks.forEach(t => list.appendChild(renderTaskCard(t)));
+        }
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // ---------- TASKS VIEW ----------
+      function renderTasksView() {
+        const strip = document.getElementById('tasksTabsStrip');
+        strip.innerHTML = '';
+        state.tabs.forEach(t => {
+          const active = state.activeTasksTabId === t.id;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border shrink-0 transition ${
+            active
+              ? 'bg-[rgba(138,180,248,0.14)] text-[#8ab4f8] border-[rgba(138,180,248,0.3)]'
+              : 'bg-[#0e0e11] text-[#9aa0a6] border-[#23232a] hover:text-[#e8eaed]'
+          }`;
+          b.innerHTML = `<span class="w-1.5 h-1.5 rounded-full" style="background:${t.color}"></span><span>${escapeHtml(t.name)}</span>`;
+          b.addEventListener('click', () => { state.activeTasksTabId = t.id; saveState(); renderTasksView(); });
+          strip.appendChild(b);
+        });
+
+        const today = toDateKey();
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const filter = document.getElementById('filterSelect').value;
+        const sort = document.getElementById('sortSelect').value;
+
+        let list = state.tasks.filter(t => {
+          if (state.activeTasksTabId === 'today') {
+            if (!t.completed && t.dueDate && t.dueDate > today) return false;
+            if (t.completed && t.completedAt !== today) return false;
+          } else if (state.activeTasksTabId !== 'all') {
+            if (t.tabId !== state.activeTasksTabId) return false;
+          }
+          if (q && !`${t.title} ${t.notes || ''} ${(t.tags || []).join(' ')}`.toLowerCase().includes(q)) return false;
+          if (filter === 'today' && t.dueDate !== today) return false;
+          if (filter === 'overdue' && (!t.dueDate || t.dueDate >= today || t.completed)) return false;
+          if (filter === 'upcoming' && (!t.dueDate || t.dueDate <= today)) return false;
+          if (filter === 'high' && t.priority !== 'high') return false;
+          if (filter === 'counter' && !t.hasCounter) return false;
+          if (filter === 'recurring' && (!t.recurrence || t.recurrence === 'none')) return false;
+          return true;
+        });
+
+        const pRank = { high: 0, medium: 1, low: 2 };
+        list.sort((a, b) => {
+          if (sort === 'priority') return (pRank[a.priority] ?? 1) - (pRank[b.priority] ?? 1);
+          if (sort === 'due') return (a.dueDate || '9999-99-99').localeCompare(b.dueDate || '9999-99-99');
+          if (sort === 'title') return a.title.localeCompare(b.title);
+          return b.id.localeCompare(a.id);
+        });
+
+        const active = list.filter(t => !t.completed);
+        const completed = list.filter(t => t.completed);
+
+        const activeWrap = document.getElementById('activeTasksList');
+        activeWrap.innerHTML = '';
+        if (!active.length) {
+          activeWrap.innerHTML = `<div class="bg-[#0e0e11] border border-dashed border-[#26262f] rounded-2xl p-8 text-center text-xs text-[#80868b]">No tasks here yet.</div>`;
+        } else {
+          active.forEach(t => activeWrap.appendChild(renderTaskCard(t)));
+        }
+
+        const compSec = document.getElementById('completedSection');
+        const compWrap = document.getElementById('completedTasksList');
+        document.getElementById('completedCountBadge').textContent = String(completed.length);
+        if (completed.length) {
+          compSec.classList.remove('hidden');
+          compWrap.classList.toggle('hidden', !showCompleted);
+          document.getElementById('completedChevron').style.transform = showCompleted ? 'rotate(0deg)' : 'rotate(-90deg)';
+          compWrap.innerHTML = '';
+          completed.forEach(t => compWrap.appendChild(renderTaskCard(t)));
+        } else {
+          compSec.classList.add('hidden');
+        }
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // ---------- STATISTICS VIEW ----------
+      function buildPreviewHistory() {
+        const sample = {};
+        const tabIds = state.tabs.filter(t => !t.system).map(t => t.id);
+        const list = tabIds.length ? tabIds : ['study', 'personal'];
+        const prios = ['high', 'medium', 'low'];
+        const counters = state.tasks.filter(t => t.hasCounter).map(t => t.id);
+        for (let i = 29; i >= 0; i--) {
+          const dk = addDays(toDateKey(), -i);
+          const n = (i % 6 === 0) ? 0 : ((i * 3 + 1) % 5) + 1;
+          const completedTasks = Array.from({ length: n }, (_, j) => ({
+            id: `p_${i}_${j}`,
+            title: `Task ${j + 1}`,
+            tabId: list[(i + j) % list.length],
+            priority: prios[(i + j) % prios.length]
+          }));
+          const counts = {};
+          if (n > 0 && counters.length) counts[counters[0]] = (i % 4) + 2;
+          sample[dk] = { completedTasks, counts };
+        }
+        return sample;
+      }
+
+      function renderStatsView() {
+        const hist = previewSample ? buildPreviewHistory() : state.history;
+        const numDays = statsRange === 'month' ? 30 : 7;
+        const today = toDateKey();
+
+        document.getElementById('rangeWeekBtn').className = `px-3 py-1 rounded-md text-xs font-medium transition ${statsRange === 'week' ? 'bg-[#1c1c22] text-[#e8eaed]' : 'text-[#80868b]'}`;
+        document.getElementById('rangeMonthBtn').className = `px-3 py-1 rounded-md text-xs font-medium transition ${statsRange === 'month' ? 'bg-[#1c1c22] text-[#e8eaed]' : 'text-[#80868b]'}`;
+        document.getElementById('samplePreviewLabel').textContent = previewSample ? 'Exit preview' : 'Preview';
+        document.getElementById('activityChartTitle').textContent = statsRange === 'month' ? 'Last 30 days' : 'Last 7 days';
+
+        const labels = [], compSeries = [], repSeries = [];
+        let totalCompleted = 0, totalReps = 0, activeDays = 0;
+        const tabCounts = {}, priCounts = { high: 0, medium: 0, low: 0 }, taskReps = {};
+
+        for (let i = numDays - 1; i >= 0; i--) {
+          const dk = addDays(today, -i);
+          const d = hist[dk] || { completedTasks: [], counts: {} };
+          const c = (d.completedTasks || []).length;
+          const r = Object.values(d.counts || {}).reduce((a, b) => a + b, 0);
+          labels.push(numDays === 7 ? new Date(`${dk}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' }) : dk.slice(5));
+          compSeries.push(c);
+          repSeries.push(r);
+          totalCompleted += c;
+          totalReps += r;
+          if (c > 0 || r > 0) activeDays++;
+          (d.completedTasks || []).forEach(ct => {
+            const name = getTabMeta(ct.tabId).name;
+            tabCounts[name] = (tabCounts[name] || 0) + 1;
+            priCounts[ct.priority || 'medium'] = (priCounts[ct.priority || 'medium'] || 0) + 1;
+          });
+          Object.entries(d.counts || {}).forEach(([tid, v]) => { taskReps[tid] = (taskReps[tid] || 0) + v; });
+        }
+
+        const streaks = computeStreaks(hist);
+        document.getElementById('kpiCompleted').textContent = String(totalCompleted);
+        document.getElementById('kpiReps').textContent = String(totalReps);
+        document.getElementById('kpiActiveDays').textContent = `${activeDays} / ${numDays}`;
+        document.getElementById('kpiRateSub').textContent = `${Math.round((activeDays / numDays) * 100)}%`;
+        document.getElementById('kpiStreak').textContent = `${streaks.current}d`;
+        document.getElementById('kpiBestStreak').textContent = `Best: ${streaks.best}d`;
+
+        if (activityChart) activityChart.destroy();
+        activityChart = new Chart(document.getElementById('activityChart'), {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              { label: 'Completed', data: compSeries, backgroundColor: '#1a73e8', borderRadius: 5, maxBarThickness: 26 },
+              { label: 'Reps', data: repSeries, backgroundColor: '#8ab4f8', borderRadius: 5, maxBarThickness: 26 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#9aa0a6', boxWidth: 10, font: { size: 11 } } } },
+            scales: {
+              y: { beginAtZero: true, ticks: { color: '#80868b', stepSize: 1, precision: 0, font: { size: 10 } }, grid: { color: '#1c1c22' } },
+              x: { ticks: { color: '#80868b', font: { size: 10 } }, grid: { display: false } }
+            }
+          }
+        });
+
+        if (tabBreakdownChart) tabBreakdownChart.destroy();
+        const tLabels = Object.keys(tabCounts), tVals = Object.values(tabCounts);
+        tabBreakdownChart = new Chart(document.getElementById('tabBreakdownChart'), {
+          type: 'doughnut',
+          data: {
+            labels: tLabels.length ? tLabels : ['No data'],
+            datasets: [{ data: tVals.length ? tVals : [1], backgroundColor: tVals.length ? ['#8ab4f8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185'] : ['#23232a'], borderWidth: 0 }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '66%',
+            plugins: { legend: { position: 'bottom', labels: { color: '#9aa0a6', boxWidth: 10, font: { size: 11 } } } }
+          }
+        });
+
+        if (priorityChart) priorityChart.destroy();
+        priorityChart = new Chart(document.getElementById('priorityChart'), {
+          type: 'bar',
+          data: {
+            labels: ['High', 'Medium', 'Low'],
+            datasets: [{ data: [priCounts.high, priCounts.medium, priCounts.low], backgroundColor: ['#fb7185', '#fbbf24', '#6b7280'], borderRadius: 5, maxBarThickness: 20 }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { beginAtZero: true, ticks: { color: '#80868b', stepSize: 1, precision: 0, font: { size: 10 } }, grid: { color: '#1c1c22' } },
+              y: { ticks: { color: '#9aa0a6', font: { size: 11 } }, grid: { display: false } }
+            }
+          }
+        });
+
+        const hm = document.getElementById('heatmapGrid');
+        hm.innerHTML = '';
+        for (let i = 29; i >= 0; i--) {
+          const dk = addDays(today, -i);
+          const d = hist[dk] || { completedTasks: [], counts: {} };
+          const score = (d.completedTasks || []).length + Object.values(d.counts || {}).reduce((a, b) => a + b, 0);
+          let bg = 'bg-[#16161b]';
+          if (score >= 7) bg = 'bg-[#8ab4f8]';
+          else if (score >= 4) bg = 'bg-[#2563eb]';
+          else if (score >= 1) bg = 'bg-[#1e3a8a]';
+          const c = document.createElement('div');
+          c.className = `heatmap-cell ${bg}`;
+          c.title = `${dk}: ${score}`;
+          hm.appendChild(c);
+        }
+
+        const top = document.getElementById('topCountersList');
+        top.innerHTML = '';
+        const entries = Object.entries(taskReps).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
+        if (!entries.length) {
+          top.innerHTML = `<p class="text-xs text-[#80868b]">No daily repetitions logged yet.</p>`;
+        } else {
+          entries.forEach(([tid, val]) => {
+            const t = state.tasks.find(x => x.id === tid);
+            const r = document.createElement('div');
+            r.className = 'flex items-center justify-between text-xs py-1';
+            r.innerHTML = `<span class="text-[#e8eaed] truncate pr-2">${escapeHtml(t ? t.title : 'Tracked task')}</span><span class="text-[#8ab4f8] font-medium tabular-nums">${val}</span>`;
+            top.appendChild(r);
+          });
+        }
+      }
+
+      // ---------- SETTINGS VIEW ----------
+      function renderSettingsView() {
+        document.getElementById('appVersionBadge').textContent = `v${APP_VERSION}`;
+        document.getElementById('lastBackupText').textContent = state.lastBackupAt
+          ? `Last backup: ${new Date(state.lastBackupAt).toLocaleString()}`
+          : 'Last backup: Never';
+        document.getElementById('driveClientIdInput').value = state.driveClientId || '';
+
+        // Home tabs picker
+        const picker = document.getElementById('homeTabsPickerList');
+        picker.innerHTML = '';
+        state.tabs.forEach(t => {
+          const checked = state.homeTabIds.includes(t.id);
+          const label = document.createElement('label');
+          label.className = 'flex items-center justify-between p-2.5 rounded-xl bg-[#16161b] border border-[#23232a] cursor-pointer';
+          label.innerHTML = `
+            <span class="flex items-center gap-2 text-xs text-[#e8eaed]"><span class="w-2 h-2 rounded-full" style="background:${t.color}"></span>${escapeHtml(t.name)}</span>
+            <input type="checkbox" class="accent-[#1a73e8] w-4 h-4" ${checked ? 'checked' : ''} />
+          `;
+          label.querySelector('input').addEventListener('change', (e) => {
+            if (e.target.checked) {
+              if (!state.homeTabIds.includes(t.id)) state.homeTabIds.push(t.id);
+            } else {
+              if (state.homeTabIds.length <= 1) {
+                e.target.checked = true;
+                showToast('Keep at least one tab on Home');
+                return;
+              }
+              state.homeTabIds = state.homeTabIds.filter(id => id !== t.id);
+            }
+            saveState('Home tabs updated');
+          });
+          picker.appendChild(label);
+        });
+
+        // Custom tabs manager
+        const list = document.getElementById('customTabsManagerList');
+        list.innerHTML = '';
+        state.tabs.forEach((tab, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2 p-2 rounded-xl bg-[#16161b] border border-[#23232a]';
+          row.innerHTML = `
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${tab.color}"></span>
+            <input type="text" value="${escapeHtml(tab.name)}" maxlength="24" class="rename-inp flex-1 bg-transparent text-xs text-[#e8eaed] focus:outline-none min-w-0" />
+            <button type="button" class="up-btn p-1 text-[#80868b] hover:text-[#e8eaed] disabled:opacity-25" ${idx === 0 ? 'disabled' : ''}><i data-lucide="arrow-up" class="w-3.5 h-3.5"></i></button>
+            <button type="button" class="dn-btn p-1 text-[#80868b] hover:text-[#e8eaed] disabled:opacity-25" ${idx === state.tabs.length - 1 ? 'disabled' : ''}><i data-lucide="arrow-down" class="w-3.5 h-3.5"></i></button>
+            ${!tab.system ? `<button type="button" class="del-btn p-1 text-[#80868b] hover:text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : `<span class="text-[10px] text-[#6b7280] px-1">Core</span>`}
+          `;
+          row.querySelector('.rename-inp').addEventListener('change', (e) => {
+            const v = e.target.value.trim();
+            if (v) { tab.name = v; saveState('Renamed'); renderSettingsView(); }
+          });
+          row.querySelector('.up-btn').addEventListener('click', () => {
+            if (idx > 0) { [state.tabs[idx - 1], state.tabs[idx]] = [state.tabs[idx], state.tabs[idx - 1]]; saveState(); renderSettingsView(); }
+          });
+          row.querySelector('.dn-btn').addEventListener('click', () => {
+            if (idx < state.tabs.length - 1) { [state.tabs[idx + 1], state.tabs[idx]] = [state.tabs[idx], state.tabs[idx + 1]]; saveState(); renderSettingsView(); }
+          });
+          const del = row.querySelector('.del-btn');
+          if (del) {
+            del.addEventListener('click', () => {
+              state.tasks.forEach(t => { if (t.tabId === tab.id) t.tabId = 'personal'; });
+              state.tabs = state.tabs.filter(x => x.id !== tab.id);
+              state.homeTabIds = state.homeTabIds.filter(x => x !== tab.id);
+              if (!state.homeTabIds.length) state.homeTabIds = ['today'];
+              if (state.activeTasksTabId === tab.id) state.activeTasksTabId = 'all';
+              saveState('List deleted');
+              renderSettingsView();
+            });
+          }
+          list.appendChild(row);
+        });
+
+        // Exam timers manager
+        const exList = document.getElementById('examManagerList');
+        exList.innerHTML = '';
+        state.exams.forEach(ex => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2 p-2.5 rounded-xl bg-[#16161b] border border-[#23232a]';
+          row.innerHTML = `
+            <div class="flex-1 min-w-0">
+              <div class="text-xs font-medium text-[#e8eaed] truncate">${escapeHtml(ex.title)}</div>
+              <div class="text-[11px] text-[#80868b]">${escapeHtml(ex.date)} · ${escapeHtml(ex.time || '09:00')}</div>
+            </div>
+            <button type="button" class="use-ex px-2.5 py-1 text-[11px] font-medium rounded-lg ${ex.id === state.activeExamId ? 'bg-[#1a73e8] text-white' : 'bg-[#23232a] text-[#9aa0a6]'}">${ex.id === state.activeExamId ? 'Active' : 'Use'}</button>
+            ${state.exams.length > 1 ? `<button type="button" class="del-ex p-1 text-[#80868b] hover:text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+          `;
+          row.querySelector('.use-ex').addEventListener('click', () => {
+            state.activeExamId = ex.id;
+            saveState('Timer updated');
+            renderSettingsView();
+            updateCountdown();
+          });
+          const d = row.querySelector('.del-ex');
+          if (d) {
+            d.addEventListener('click', () => {
+              state.exams = state.exams.filter(x => x.id !== ex.id);
+              if (state.activeExamId === ex.id) state.activeExamId = state.exams[0].id;
+              saveState('Timer removed');
+              renderSettingsView();
+              updateCountdown();
+            });
+          }
+          exList.appendChild(row);
+        });
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // ---------- TASK MODAL ----------
+      function openTaskModal(task = null) {
+        const isEdit = Boolean(task);
+        document.getElementById('taskModalTitle').textContent = isEdit ? 'Edit task' : 'New task';
+        document.getElementById('editTaskId').value = isEdit ? task.id : '';
+        document.getElementById('taskTitleInput').value = isEdit ? task.title : '';
+        document.getElementById('taskNotesInput').value = isEdit ? (task.notes || '') : '';
+        document.getElementById('taskPriorityInput').value = isEdit ? (task.priority || 'medium') : 'medium';
+        document.getElementById('taskDueInput').value = isEdit ? (task.dueDate || '') : toDateKey();
+        document.getElementById('taskRecurrenceInput').value = isEdit ? (task.recurrence || 'none') : 'none';
+        document.getElementById('taskCustomDaysInput').value = isEdit ? (task.customDays || 3) : 3;
+        document.getElementById('customRepeatWrap').classList.toggle('hidden', (isEdit ? task.recurrence : 'none') !== 'custom');
+        document.getElementById('taskTagsInput').value = isEdit ? (task.tags || []).join(', ') : '';
+        const hasCounter = isEdit ? Boolean(task.hasCounter) : false;
+        document.getElementById('taskHasCounterInput').checked = hasCounter;
+        document.getElementById('counterTargetWrap').classList.toggle('hidden', !hasCounter);
+        document.getElementById('taskCounterTargetInput').value = isEdit ? (task.counterTarget || 5) : 5;
+
+        const sel = document.getElementById('taskTabInput');
+        sel.innerHTML = '';
+        const lists = state.tabs.filter(t => t.id !== 'today' && t.id !== 'all');
+        lists.forEach(t => {
+          const o = document.createElement('option');
+          o.value = t.id;
+          o.textContent = t.name;
+          sel.appendChild(o);
+        });
+        if (isEdit && lists.some(t => t.id === task.tabId)) sel.value = task.tabId;
+        else if (lists.some(t => t.id === state.activeTasksTabId)) sel.value = state.activeTasksTabId;
+
+        modalSubtasks = isEdit && Array.isArray(task.subtasks) ? task.subtasks.map(s => ({ ...s })) : [];
+        renderModalSubtasks();
+        document.getElementById('deleteTaskModalBtn').classList.toggle('hidden', !isEdit);
+        openModal('taskModal');
+        setTimeout(() => document.getElementById('taskTitleInput').focus(), 60);
+      }
+
+      function renderModalSubtasks() {
+        const wrap = document.getElementById('modalSubtasksList');
+        wrap.innerHTML = '';
+        modalSubtasks.forEach((st, i) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2 bg-[#16161b] px-2.5 py-1.5 rounded-xl border border-[#23232a]';
+          row.innerHTML = `
+            <input type="checkbox" ${st.done ? 'checked' : ''} class="accent-[#1a73e8]" />
+            <span class="flex-1 text-xs ${st.done ? 'line-through text-[#6b7280]' : 'text-[#e8eaed]'}">${escapeHtml(st.title)}</span>
+            <button type="button" class="text-[#80868b] hover:text-rose-400"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+          `;
+          row.querySelector('input').addEventListener('change', (e) => { st.done = e.target.checked; renderModalSubtasks(); });
+          row.querySelector('button').addEventListener('click', () => { modalSubtasks.splice(i, 1); renderModalSubtasks(); });
+          wrap.appendChild(row);
+        });
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function renderAll() {
+        const s = computeStreaks();
+        document.getElementById('streakHeaderText').textContent = `${s.current}d`;
+        const flameEl = document.getElementById('streakFlameIcon');
+        if (flameEl) {
+          flameEl.className = s.current > 0
+            ? 'inline-flex items-center justify-center flame-active'
+            : 'inline-flex items-center justify-center flame-idle';
+        }
+
+        const views = { home: 'homeView', tasks: 'tasksView', stats: 'statsView', settings: 'settingsView' };
+        Object.entries(views).forEach(([k, id]) => {
+          document.getElementById(id).classList.toggle('hidden', state.activeNav !== k);
+        });
+
+        const navBtns = { home: 'navHomeBtn', tasks: 'navTasksBtn', stats: 'navStatsBtn', settings: 'navSettingsBtn' };
+        Object.entries(navBtns).forEach(([k, id]) => {
+          const b = document.getElementById(id);
+          const active = state.activeNav === k;
+          b.className = `nav-item ${active ? 'active text-[#8ab4f8]' : 'text-[#80868b] hover:text-[#e8eaed]'} flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium transition`;
+        });
+
+        if (state.activeNav === 'home') renderHomeView();
+        else if (state.activeNav === 'tasks') renderTasksView();
+        else if (state.activeNav === 'stats') renderStatsView();
+        else if (state.activeNav === 'settings') renderSettingsView();
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function switchNav(tab) {
+        state.activeNav = tab;
+        saveState();
+        renderAll();
+        triggerNavIconAnim(tab);
+        const viewId = { home: 'homeView', tasks: 'tasksView', stats: 'statsView', settings: 'settingsView' }[tab];
+        const vEl = viewId ? document.getElementById(viewId) : null;
+        if (vEl) {
+          vEl.classList.remove('animate-fade-up');
+          void vEl.offsetWidth;
+          vEl.classList.add('animate-fade-up');
+        }
+      }
+
+      function bindEvents() {
+        document.getElementById('navHomeBtn').addEventListener('click', () => switchNav('home'));
+        document.getElementById('navTasksBtn').addEventListener('click', () => switchNav('tasks'));
+        document.getElementById('navAddBtn').addEventListener('click', () => { triggerNavIconAnim('add'); openTaskModal(null); });
+        document.getElementById('navStatsBtn').addEventListener('click', () => switchNav('stats'));
+        document.getElementById('navSettingsBtn').addEventListener('click', () => switchNav('settings'));
+        document.getElementById('streakHeaderBtn').addEventListener('click', () => switchNav('stats'));
+        document.getElementById('homeEditExamBtn').addEventListener('click', () => switchNav('settings'));
+        document.getElementById('homeCustomizeBtn').addEventListener('click', () => switchNav('settings'));
+        document.getElementById('tasksManageTabsBtn').addEventListener('click', () => {
+          switchNav('settings');
+          setTimeout(() => document.getElementById('newTabNameInput').focus(), 80);
+        });
+
+        document.querySelectorAll('[data-close-modal]').forEach(b => b.addEventListener('click', () => closeModal(b.getAttribute('data-close-modal'))));
+        document.querySelectorAll('.modal-backdrop').forEach(bg => bg.addEventListener('click', (e) => { if (e.target === bg) closeModal(bg.id); }));
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal('taskModal'); });
+
+        // Quick Add
+        document.getElementById('quickAddCounterToggle').addEventListener('click', () => {
+          quickAddCounterOn = !quickAddCounterOn;
+          document.getElementById('quickAddCounterToggle').className = quickAddCounterOn
+            ? 'px-2 py-1 rounded-lg text-[11px] font-medium bg-[rgba(138,180,248,0.16)] text-[#8ab4f8] shrink-0 transition'
+            : 'px-2 py-1 rounded-lg text-[11px] font-medium text-[#9aa0a6] hover:bg-[#1c1c22] shrink-0 transition';
+        });
+        document.getElementById('quickAddForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('quickAddInput');
+          const title = inp.value.trim();
+          if (!title) return;
+          const tabId = (state.activeTasksTabId !== 'today' && state.activeTasksTabId !== 'all')
+            ? state.activeTasksTabId
+            : (state.tabs.find(t => !t.system)?.id || 'study');
+          state.tasks.unshift({
+            id: uid('t'), title, notes: '', tabId, priority: 'medium', dueDate: toDateKey(),
+            recurrence: 'none', customDays: 1, tags: [], hasCounter: quickAddCounterOn,
+            counterTarget: quickAddCounterOn ? 5 : 1, subtasks: [], completed: false, completedAt: null, createdAt: toDateKey()
+          });
+          inp.value = '';
+          saveState('Task added');
+          renderAll();
+        });
+
+        document.getElementById('searchInput').addEventListener('input', renderTasksView);
+        document.getElementById('filterSelect').addEventListener('change', renderTasksView);
+        document.getElementById('sortSelect').addEventListener('change', renderTasksView);
+        document.getElementById('toggleCompletedBtn').addEventListener('click', () => { showCompleted = !showCompleted; renderTasksView(); });
+
+        // Task Modal
+        document.getElementById('taskRecurrenceInput').addEventListener('change', (e) => {
+          document.getElementById('customRepeatWrap').classList.toggle('hidden', e.target.value !== 'custom');
+        });
+        document.getElementById('taskHasCounterInput').addEventListener('change', (e) => {
+          document.getElementById('counterTargetWrap').classList.toggle('hidden', !e.target.checked);
+        });
+        document.getElementById('addSubtaskBtn').addEventListener('click', () => {
+          const inp = document.getElementById('newSubtaskInput');
+          if (!inp.value.trim()) return;
+          modalSubtasks.push({ id: uid('st'), title: inp.value.trim(), done: false });
+          inp.value = '';
+          renderModalSubtasks();
+        });
+        document.getElementById('taskForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const editId = document.getElementById('editTaskId').value;
+          const title = document.getElementById('taskTitleInput').value.trim();
+          if (!title) return;
+          const payload = {
+            title,
+            notes: document.getElementById('taskNotesInput').value.trim(),
+            tabId: document.getElementById('taskTabInput').value || 'study',
+            priority: document.getElementById('taskPriorityInput').value,
+            dueDate: document.getElementById('taskDueInput').value,
+            recurrence: document.getElementById('taskRecurrenceInput').value,
+            customDays: Math.max(1, Number(document.getElementById('taskCustomDaysInput').value) || 1),
+            tags: document.getElementById('taskTagsInput').value.split(',').map(s => s.trim().replace(/^#/, '')).filter(Boolean),
+            hasCounter: document.getElementById('taskHasCounterInput').checked,
+            counterTarget: Math.max(1, Number(document.getElementById('taskCounterTargetInput').value) || 1),
+            subtasks: modalSubtasks
+          };
+          if (editId) {
+            const ex = state.tasks.find(t => t.id === editId);
+            if (ex) Object.assign(ex, payload);
+            saveState('Saved');
+          } else {
+            state.tasks.unshift({ id: uid('t'), ...payload, completed: false, completedAt: null, createdAt: toDateKey() });
+            saveState('Task added');
+          }
+          closeModal('taskModal');
+          renderAll();
+        });
+        document.getElementById('deleteTaskModalBtn').addEventListener('click', () => {
+          const editId = document.getElementById('editTaskId').value;
+          if (!editId) return;
+          state.tasks = state.tasks.filter(t => t.id !== editId);
+          saveState('Deleted');
+          closeModal('taskModal');
+          renderAll();
+        });
+
+        // Stats
+        document.getElementById('rangeWeekBtn').addEventListener('click', () => { statsRange = 'week'; renderStatsView(); });
+        document.getElementById('rangeMonthBtn').addEventListener('click', () => { statsRange = 'month'; renderStatsView(); });
+        document.getElementById('samplePreviewBtn').addEventListener('click', () => { previewSample = !previewSample; renderStatsView(); });
+
+        // Settings
+        document.getElementById('addTabForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('newTabNameInput').value.trim();
+          const color = document.getElementById('newTabColorInput').value;
+          if (!name) return;
+          state.tabs.push({ id: uid('tab'), name, color, system: false });
+          document.getElementById('newTabNameInput').value = '';
+          saveState('List created');
+          renderSettingsView();
+        });
+        document.getElementById('addExamForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const title = document.getElementById('newExamTitleInput').value.trim();
+          const date = document.getElementById('newExamDateInput').value;
+          const time = document.getElementById('newExamTimeInput').value || '09:00';
+          if (!title || !date) return;
+          const ex = { id: uid('exam'), title, date, time };
+          state.exams.push(ex);
+          state.activeExamId = ex.id;
+          e.target.reset();
+          saveState('Timer added');
+          renderSettingsView();
+          updateCountdown();
+        });
+        document.getElementById('exportJsonBtn').addEventListener('click', () => {
+          state.lastBackupAt = new Date().toISOString();
+          saveState();
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `tasks-backup-${toDateKey()}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          renderSettingsView();
+          showToast('Backup exported');
+        });
+        document.getElementById('importJsonInput').addEventListener('change', (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = () => {
+            try {
+              const p = JSON.parse(String(r.result));
+              if (!p || !Array.isArray(p.tasks) || !Array.isArray(p.tabs)) { showToast('Invalid JSON', 'error'); return; }
+              state = p;
+              saveState('Backup restored');
+              renderAll();
+              updateCountdown();
+            } catch (err) {
+              showToast('Could not read file', 'error');
+            }
+          };
+          r.readAsText(f);
+          e.target.value = '';
+        });
+        document.getElementById('copyBackupBtn').addEventListener('click', async () => {
+          const text = JSON.stringify(state, null, 2);
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
+            else {
+              const ta = document.createElement('textarea');
+              ta.value = text;
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              ta.remove();
+            }
+            showToast('Copied JSON');
+          } catch (e) { showToast('Copy failed', 'error'); }
+        });
+        document.getElementById('resetAppDataBtn').addEventListener('click', (e) => {
+          if (!resetArmed) {
+            resetArmed = true;
+            e.target.textContent = 'Tap again';
+            setTimeout(() => { resetArmed = false; e.target.textContent = 'Clear data'; }, 4000);
+            return;
+          }
+          state = defaultState();
+          saveState('Reset to defaults');
+          renderAll();
+          updateCountdown();
+        });
+        document.getElementById('saveDriveClientIdBtn').addEventListener('click', () => {
+          state.driveClientId = document.getElementById('driveClientIdInput').value.trim();
+          saveState('Client ID saved');
+        });
+      }
+
+      bindEvents();
+      renderAll();
+      startCountdown();
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
